@@ -11,6 +11,7 @@ PayPulse is a web-based transaction tracking application that helps you visualiz
 - 📉 Expense breakdown bar chart
 - 🔍 Search and filter transactions
 - 📥 Export data to JSON
+- 🔮 Forecast daily spending with Google TimesFM 2.5
 - 🎨 Modern, responsive UI
 
 ## Technology Stack
@@ -19,6 +20,7 @@ PayPulse is a web-based transaction tracking application that helps you visualiz
 - Flask (Python web framework)
 - Flask-SQLAlchemy (ORM)
 - Flask-CORS (Cross-origin requests)
+- TimesFM 2.5 with PyTorch (pretrained expense forecasting)
 - SQLite (Database)
 
 **Frontend:**
@@ -31,13 +33,12 @@ PayPulse is a web-based transaction tracking application that helps you visualiz
 
 ```
 PayPulse/
-├── backend/
-│   ├── app.py              # Main Flask application
-│   └── models.py           # Database models
-├── frontend/
-│   ├── index.html          # Main HTML file
-│   ├── styles.css          # Styling
-│   └── app.js              # Frontend logic
+├── app.py                  # Flask application and API routes
+├── models.py               # SQLAlchemy models
+├── seed_data.py            # Repeatable demo-data generator
+├── index.html              # Main HTML file
+├── styles.css              # Styling
+├── app.js                  # Frontend logic
 ├── database/
 │   └── paypulse.db         # SQLite database (auto-created)
 ├── requirements.txt        # Python dependencies
@@ -47,7 +48,7 @@ PayPulse/
 ## Setup & Installation
 
 ### Prerequisites
-- Python 3.8 or higher
+- Python 3.10 or higher
 - pip (Python package manager)
 
 ### Installation Steps
@@ -60,12 +61,12 @@ PayPulse/
 2. **Create a virtual environment** (recommended)
    ```bash
    # Windows
-   python -m venv venv
-   venv\Scripts\activate
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
 
    # macOS/Linux
-   python3 -m venv venv
-   source venv/bin/activate
+   python3 -m venv .venv
+   source .venv/bin/activate
    ```
 
 3. **Install dependencies**
@@ -73,16 +74,33 @@ PayPulse/
    pip install -r requirements.txt
    ```
 
-4. **Run the backend server**
+4. **Run the Flask server** from the project root
    ```bash
-   cd backend
    python app.py
    ```
-   The server will run on `http://localhost:5000`
+   The server will run on `http://localhost:5000`.
 
-5. **Open the frontend**
-   - Open `frontend/index.html` in your web browser
-   - Or navigate to `http://localhost:5000/frontend/index.html` if serving through Flask
+5. **Open PayPulse in Brave**
+   - Visit `http://127.0.0.1:5000` while the Flask server is running.
+   - The Flask server serves both the API and frontend.
+   - On Windows, use standard Windows Python; the TimesFM PyTorch backend does not support MinGW/MSYS Python.
+
+6. **Generate sample data** (optional, from the project root)
+   ```bash
+   python seed_data.py
+   ```
+   This replaces any previously generated PayPulse seed transactions with about 12 months of sample data. Remove seed transactions without recreating them with:
+   ```bash
+   python seed_data.py --clear
+   ```
+
+### Run PayPulse in Google Colab
+
+1. Upload `PayPulse-Colab.ipynb` and `PayPulse-Colab.zip` to Google Colab.
+2. Open the notebook, run its cells in order, and upload the ZIP when prompted.
+3. Wait for dependency installation, then open the PayPulse link displayed by the notebook.
+
+The notebook installs dependencies and starts Flask on Colab's proxied port. TimesFM downloads its model the first time you request a forecast. Colab runtimes are temporary, so transactions stored in the runtime's SQLite database may be lost when the runtime is reset. Do not upload sensitive financial data to a shared or untrusted notebook.
 
 ## Usage
 
@@ -102,6 +120,7 @@ PayPulse/
 - **Dashboard**: View statistics and spending overview
 - **Transactions**: Browse all transactions with search/filter
 - **Analytics**: View detailed spending breakdown
+- **Spending Forecast**: Forecast expenses for 7–90 days using the last 180 days of history. The first forecast downloads the TimesFM 2.5 model and may take a few minutes.
 
 ### Filtering Transactions
 
@@ -130,6 +149,7 @@ PayPulse/
 
 ### Statistics & Data
 - `GET /api/statistics` - Get transaction statistics
+- `GET /api/forecast?days=30` - Forecast daily expenses (1–90 days) with TimesFM 2.5
 - `GET /api/categories` - Get all categories
 - `GET /api/export` - Export all data
 - `GET /api/health` - Health check
@@ -181,6 +201,13 @@ PayPulse/
 - Category-wise spending summary
 - Export all data in JSON format
 
+### Spending Forecast
+- Uses the Google TimesFM 2.5 pretrained PyTorch model (Apache-2.0 checkpoint)
+- Aggregates transaction history into daily expenses and forecasts up to 90 days
+- Displays the projected total and summed daily 20th/80th percentile estimates
+- Requires at least five expenses within the last 180 days
+- Model loading is lazy; other PayPulse features stay available until a forecast is requested
+
 ### Responsive Design
 - Mobile-friendly interface
 - Adapts to different screen sizes
@@ -204,6 +231,11 @@ PayPulse/
 - Ensure Python 3.8+ is installed
 - Check all dependencies: `pip install -r requirements.txt`
 - Verify port 5000 is not in use
+
+### Forecast is unavailable
+- Confirm that the TimesFM/PyTorch dependencies installed from `requirements.txt`
+- Ensure internet access is available for the first download of the pretrained TimesFM 2.5 checkpoint
+- Allow enough memory for model initialization; a load or inference error is shown in the forecast panel and does not alter transactions
 
 ### CORS errors
 - Check backend is running on localhost:5000

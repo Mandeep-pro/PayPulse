@@ -3,23 +3,31 @@ PayPulse - Transaction Tracking Application
 Backend Flask Server
 """
 
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
+import logging
+import math
 import os
 import json
 from models import db, Transaction, Category
+from timesfm_forecasting import (
+    MAX_FORECAST_DAYS,
+    MODEL_NAME,
+    TimesFMForecastError,
+    TimesFMUnavailableError,
+    forecast_daily_spending,
+)
 
 # Initialize Flask app
 app = Flask(__name__)
 
 # Configuration
-import os
-# Use absolute path with forward slashes for cross-platform compatibility
-db_path = 'C:/Users/DELL/OneDrive/Desktop/PayPulse/database/paypulse.db'
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+db_path = os.path.join(BASE_DIR, 'database', 'paypulse.db')
 os.makedirs(os.path.dirname(db_path), exist_ok=True)
-app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{db_path.replace(os.sep, '/')}"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['JSON_SORT_KEYS'] = False
 
@@ -30,6 +38,30 @@ CORS(app)
 # Create database tables
 with app.app_context():
     db.create_all()
+
+# Serve the frontend from the project root.
+@app.route('/')
+def index():
+    return send_file(os.path.join(BASE_DIR, 'index.html'))
+
+@app.route('/styles.css')
+def styles():
+    return send_file(os.path.join(BASE_DIR, 'styles.css'))
+
+@app.route('/app.js')
+def app_script():
+    return send_file(os.path.join(BASE_DIR, 'app.js'))
+
+@app.route('/plotly.min.js')
+def plotly_script():
+    import plotly
+
+    plotly_path = os.path.join(
+        os.path.dirname(plotly.__file__),
+        'package_data',
+        'plotly.min.js'
+    )
+    return send_file(plotly_path, mimetype='application/javascript')
 
 # ==================== API Routes ====================
 
@@ -193,6 +225,97 @@ def get_statistics():
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
+@app.route('/api/forecast', methods=['GET'])
+def get_spending_forecast():
+    """Forecast daily expenses with TimesFM 2.5."""
+    raw_days = request.args.get('days', '30')
+    try:
+        horizon = int(raw_days)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'The days parameter must be a whole number.'}), 400
+
+    if not 1 <= horizon <= MAX_FORECAST_DAYS:
+        return jsonify({
+            'success': False,
+            'error': f'Choose a forecast horizon from 1 to {MAX_FORECAST_DAYS} days.'
+        }), 400
+
+    today = date.today()
+    history_days = 180
+    history_start = today - timedelta(days=history_days)
+    start_datetime = datetime.combine(history_start, time.min)
+    end_datetime = datetime.combine(today, time.min)
+
+    try:
+        transactions = Transaction.query.filter(
+            Transaction.transaction_type == 'expense',
+            Transaction.date >= start_datetime,
+            Transaction.date < end_datetime
+        ).order_by(Transaction.date.asc()).all()
+
+        if len(transactions) < 5:
+            return jsonify({
+                'success': False,
+                'error': 'Add at least 5 expenses dated within the last 180 days before generating a forecast.'
+            }), 422
+        if any(not math.isfinite(transaction.amount) or transaction.amount < 0
+               for transaction in transactions):
+            return jsonify({
+                'success': False,
+                'error': 'Recent expense history contains an invalid amount. Correct those transactions before forecasting.'
+            }), 422
+
+        daily_totals = {
+            history_start + timedelta(days=offset): 0.0
+            for offset in range(history_days)
+        }
+        for transaction in transactions:
+            transaction_day = transaction.date.date()
+            daily_totals[transaction_day] += transaction.amount
+
+        history = [daily_totals[history_start + timedelta(days=offset)]
+                   for offset in range(history_days)]
+        forecast = forecast_daily_spending(history, horizon)
+        forecast_start = today
+
+        return jsonify({
+            'success': True,
+            'model': MODEL_NAME,
+            'horizon_days': horizon,
+            'history_days': history_days,
+            'history': [
+                {
+                    'date': (history_start + timedelta(days=offset)).isoformat(),
+                    'amount': round(amount, 2)
+                }
+                for offset, amount in enumerate(history)
+            ],
+            'forecast': [
+                {
+                    'date': (forecast_start + timedelta(days=offset)).isoformat(),
+                    **estimate
+                }
+                for offset, estimate in enumerate(forecast)
+            ],
+            'totals': {
+                'amount': round(sum(item['amount'] for item in forecast), 2),
+                'lower': round(sum(item['lower'] for item in forecast), 2),
+                'upper': round(sum(item['upper'] for item in forecast), 2)
+            }
+        })
+    except TimesFMUnavailableError as error:
+        logging.getLogger(__name__).error("TimesFM is unavailable: %s", error)
+        return jsonify({'success': False, 'error': str(error)}), 503
+    except TimesFMForecastError as error:
+        logging.getLogger(__name__).error("TimesFM forecast failed: %s", error)
+        return jsonify({'success': False, 'error': str(error)}), 500
+    except Exception:
+        logging.getLogger(__name__).exception("Could not generate the spending forecast")
+        return jsonify({
+            'success': False,
+            'error': 'The forecast could not be generated. Your transactions are unchanged; please retry.'
+        }), 500
+
 @app.route('/api/categories', methods=['GET'])
 def get_categories():
     """Get all available categories"""
@@ -241,4 +364,9 @@ def internal_error(error):
     return jsonify({'success': False, 'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(
+        debug=False,
+        host=os.environ.get('PAYPULSE_HOST', '127.0.0.1'),
+        port=int(os.environ.get('PAYPULSE_PORT', '5000')),
+        threaded=True
+    )

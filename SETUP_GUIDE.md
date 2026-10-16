@@ -7,23 +7,24 @@
 Open PowerShell/Command Prompt in the PayPulse folder and run:
 
 ```powershell
-pip install -r requirements.txt
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
+
+Use standard Windows Python (not MinGW/MSYS Python) so the TimesFM PyTorch backend can install.
 
 ### Step 2: Initialize Database (Optional)
 
 To add sample data:
 
 ```powershell
-cd backend
-python init_db.py
-cd ..
+python seed_data.py
 ```
 
 ### Step 3: Start the Backend Server
 
 ```powershell
-cd backend
 python app.py
 ```
 
@@ -32,11 +33,11 @@ You should see:
 * Running on http://127.0.0.1:5000
 ```
 
-### Step 4: Open the Frontend
+### Step 4: Open PayPulse in Brave
 
-Open `frontend/index.html` in your web browser or navigate to:
+Navigate to:
 ```
-file:///C:/Users/DELL/OneDrive/Desktop/PayPulse/frontend/index.html
+http://127.0.0.1:5000
 ```
 
 ## Complete Setup Guide
@@ -47,7 +48,7 @@ Verify Python is installed:
 ```powershell
 python --version
 ```
-Required: Python 3.8 or higher
+Required: Python 3.10 or higher
 
 ### Detailed Installation
 
@@ -58,8 +59,8 @@ Required: Python 3.8 or higher
 
 2. **Create virtual environment (recommended)**
    ```powershell
-   python -m venv venv
-   venv\Scripts\activate
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
    ```
 
 3. **Install all dependencies**
@@ -67,29 +68,21 @@ Required: Python 3.8 or higher
    pip install -r requirements.txt
    ```
 
-4. **Create database folder**
+4. **Initialize sample data (optional)**
    ```powershell
-   mkdir -p database
-   ```
-
-5. **Initialize sample data (optional)**
-   ```powershell
-   cd backend
-   python init_db.py
-   cd ..
+   python seed_data.py
    ```
 
 ### Running the Application
 
 **Terminal 1 - Start Backend:**
 ```powershell
-cd backend
 python app.py
 ```
 
-**Browser:**
-- Open: `frontend/index.html`
-- Or use: `file:///C:/Users/DELL/OneDrive/Desktop/PayPulse/frontend/index.html`
+**Brave:**
+- Open `http://127.0.0.1:5000`
+- Select **Spending Forecast** to use TimesFM. The initial model download may take a few minutes.
 
 ## Windows-Specific Instructions
 
@@ -100,13 +93,12 @@ python app.py
 cd C:\Users\DELL\OneDrive\Desktop\PayPulse
 
 # Activate environment
-.\venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 
 # Install packages
 pip install -r requirements.txt
 
-# Run backend
-cd backend
+# Run backend from the project root
 python app.py
 ```
 
@@ -115,11 +107,10 @@ python app.py
 ```cmd
 cd C:\Users\DELL\OneDrive\Desktop\PayPulse
 
-venv\Scripts\activate
+.\.venv\Scripts\activate.bat
 
 pip install -r requirements.txt
 
-cd backend
 python app.py
 ```
 
@@ -157,26 +148,20 @@ const API_BASE_URL = 'http://localhost:5000/api';
 ```
 
 ### Issue: Database file not created
-**Solution:** Create the database folder manually
-```powershell
-mkdir database
-python init_db.py
-```
+The database folder and tables are created when the Flask app starts. Check the terminal for a database error and confirm the project folder is writable.
 
 ## Project Structure After Setup
 
 ```
 PayPulse/
-├── venv/                   # Virtual environment (after creation)
-├── backend/
-│   ├── app.py             # Main Flask app
-│   ├── models.py          # Database models
-│   ├── config.py          # Configuration
-│   └── init_db.py         # Database initialization
-├── frontend/
-│   ├── index.html         # Main webpage
-│   ├── styles.css         # Styling
-│   └── app.js             # JavaScript logic
+├── .venv/                  # Virtual environment (after creation)
+├── app.py                  # Main Flask app
+├── models.py               # Database models
+├── config.py               # Configuration
+├── seed_data.py            # Demo-data generator
+├── index.html              # Main webpage
+├── styles.css              # Styling
+├── app.js                  # JavaScript logic
 ├── database/
 │   └── paypulse.db        # SQLite database (created on first run)
 ├── requirements.txt       # Python dependencies
@@ -200,10 +185,9 @@ Expected response:
 ### 2. Check Database
 ```powershell
 # From project root:
-cd backend
 python
->>> from app import db, Transaction
->>> from app import app
+>>> from app import app, db
+>>> from models import Transaction
 >>> with app.app_context():
 ...     print(f"Transactions: {Transaction.query.count()}")
 >>> exit()
@@ -212,9 +196,10 @@ python
 ## First Steps After Setup
 
 1. **Start the backend** - Keep it running
-2. **Open frontend** - Open index.html in browser
+2. **Open PayPulse** - Visit `http://127.0.0.1:5000` in Brave
 3. **Add a transaction** - Test the application
 4. **View dashboard** - See your data visualized
+5. **Generate a forecast** - Select Spending Forecast; the first TimesFM model download may take a few minutes
 
 ## Next Steps
 

@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PayPulse - Transaction Tracker</title>
-    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -26,6 +25,7 @@
                     <button class="nav-button" data-section="transactions">💳 Transactions</button>
                     <button class="nav-button" data-section="add-transaction">➕ Add Transaction</button>
                     <button class="nav-button" data-section="analytics">📈 Analytics</button>
+                    <button class="nav-button" data-section="forecast">🔮 Spending Forecast</button>
                 </nav>
             </aside>
 
@@ -39,15 +39,15 @@
                     <div class="stats-grid">
                         <div class="stat-card income">
                             <h3>Total Income</h3>
-                            <p class="stat-value" id="stat-income">$0.00</p>
+                            <p class="stat-value" id="stat-income">₹0.00</p>
                         </div>
                         <div class="stat-card expense">
                             <h3>Total Expense</h3>
-                            <p class="stat-value" id="stat-expense">$0.00</p>
+                            <p class="stat-value" id="stat-expense">₹0.00</p>
                         </div>
                         <div class="stat-card balance">
                             <h3>Balance</h3>
-                            <p class="stat-value" id="stat-balance">$0.00</p>
+                            <p class="stat-value" id="stat-balance">₹0.00</p>
                         </div>
                         <div class="stat-card count">
                             <h3>Transactions</h3>
@@ -158,15 +158,44 @@
                         <button id="exportBtn" class="btn-export">📥 Export Data as JSON</button>
                     </div>
                 </section>
+
+                <section id="forecast" class="section">
+                    <h2>Spending Forecast</h2>
+                    <p class="forecast-description">
+                        Forecast your daily expenses with Google TimesFM 2.5 using your last 180 days of transactions.
+                    </p>
+                    <div class="forecast-controls">
+                        <label for="forecastDays">Forecast horizon</label>
+                        <select id="forecastDays" class="filter-select">
+                            <option value="7">Next 7 days</option>
+                            <option value="14">Next 14 days</option>
+                            <option value="30" selected>Next 30 days</option>
+                            <option value="60">Next 60 days</option>
+                            <option value="90">Next 90 days</option>
+                        </select>
+                        <button id="forecastBtn" class="btn-export" type="button">Generate forecast</button>
+                    </div>
+                    <p id="forecastStatus" class="forecast-status" role="status" aria-live="polite">
+                        The first forecast downloads the pretrained model and can take a few minutes.
+                    </p>
+                    <div id="forecastSummary" class="forecast-summary"></div>
+                    <div class="analytics-card forecast-chart-card">
+                        <h3>Daily spending and forecast</h3>
+                        <div id="forecastChart" role="img" aria-label="Historical spending with TimesFM forecast"></div>
+                    </div>
+                    <p class="forecast-disclaimer">
+                        Forecasts are estimates based on past expenses, not financial advice. The chart band shows daily 20th–80th percentile forecasts.
+                    </p>
+                </section>
             </div>
         </main>
     </div>
 
     <!-- Modal for Edit/Delete -->
-    <div id="modal" class="modal">
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editDialogTitle" aria-hidden="true">
         <div class="modal-content">
-            <span class="close">&times;</span>
-            <h2>Edit Transaction</h2>
+            <button class="close" type="button" aria-label="Close edit dialog">&times;</button>
+            <h2 id="editDialogTitle">Edit Transaction</h2>
             <form id="editForm" class="transaction-form">
                 <input type="hidden" id="editId" name="id">
                 
